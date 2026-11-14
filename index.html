@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="OBD Dash">
+<meta name="theme-color" content="#0b0e13">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%230b0e13'/%3E%3Cpath d='M30 120a60 60 0 1 1 120 0' fill='none' stroke='%233fb6ff' stroke-width='14' stroke-linecap='round'/%3E%3Cpath d='M90 120 125 70' stroke='%23ff5a3c' stroke-width='10' stroke-linecap='round'/%3E%3Ccircle cx='90' cy='120' r='12' fill='%23e8edf4'/%3E%3C/svg%3E">
+<title>OBD Live Dashboard</title>
+<style>
+:root{
+  --bg:#0b0e13; --panel:#131820; --panel2:#181e28; --line:#232b38; --ink:#e8edf4; --muted:#8a96a8; --dim:#5b6678;
+  --accent:#3fb6ff; --ok:#33d17a; --warn:#ffb020; --bad:#ff4d4f; --cold:#4f8cff;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{overflow-x:hidden;margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+body{padding:16px;max-width:1500px;margin:0 auto}
+h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
+h2{font-size:13px;margin:0 0 12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px}
+.top .grow{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.pill b{color:var(--ink);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+.mil{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:99px;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--dim)}
+.mil svg{width:18px;height:18px}
+.mil.on{color:#1a1200;background:var(--warn);border-color:var(--warn);animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.55}}
+.banner{display:none;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;margin-bottom:14px;background:linear-gradient(90deg,rgba(255,77,79,.18),rgba(255,77,79,.05));border:1px solid rgba(255,77,79,.45)}
+.banner.show{display:flex;flex-wrap:wrap}
+.banner>div{min-width:0;flex:1 1 240px}
+.banner .codes{word-break:break-word}
+.banner .big{font-weight:700;font-size:15px}
+.banner .codes{font-family:var(--mono);color:#ffb3b3}
+.banner button{margin-left:auto}
+.banner.conn{background:rgba(255,176,32,.1);border-color:rgba(255,176,32,.4)}
+.grid{display:grid;gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.gauges{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.gauges .sub{display:grid;grid-template-rows:1fr 1fr;gap:14px}
+.gauge{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gauge .ttl{position:absolute;top:14px;left:16px}
+.gauge svg{width:100%;max-width:460px;height:auto;display:block}
+.gauge .ttl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;align-self:flex-start}
+.g-track{fill:none;stroke:#1e2531;stroke-linecap:round}
+.g-val{fill:none;stroke-linecap:round;transition:stroke .3s}
+.g-zone{fill:none}
+.g-tick{stroke:#5b6678}.g-tick.major{stroke:#c9d2de}
+.g-num{fill:#9aa6b8;font-size:11px;font-family:var(--mono);text-anchor:middle;dominant-baseline:middle}
+.g-needle{fill:#ff5a3c;filter:drop-shadow(0 0 3px rgba(255,90,60,.6))}
+.g-hub{fill:#2a3342;stroke:#3d4859;stroke-width:2}
+.g-value{fill:var(--ink);font-size:26px;font-weight:700;text-anchor:middle;font-family:var(--mono)}
+.g-unit{fill:var(--muted);font-size:11px;text-anchor:middle;letter-spacing:1px}
+.gauge.na .g-value{fill:var(--dim)}
+.bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 22px}
+.bar .lbl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.bar .lbl b{color:var(--ink);font-family:var(--mono);font-weight:600}
+.bar .trk{height:10px;background:#1e2531;border-radius:99px;overflow:hidden}
+.bar .fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#2a8cff,#3fb6ff);transition:width .25s}
+.bar.hot .fill{background:linear-gradient(90deg,#ff9f1a,#ff4d4f)}
+.cols{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:14px}
+.dtc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{padding:5px 11px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:12.5px;cursor:pointer}
+.tab.on{color:var(--ink);border-color:var(--accent)}
+.tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:99px;background:#252e3c;text-align:center;font-size:11px;color:var(--ink)}
+.tab .n.bad{background:var(--bad)}
+.dtc{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;padding:12px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--warn);margin-bottom:8px}
+.dtc.high{border-left-color:var(--bad)} .dtc.low{border-left-color:var(--accent)}
+.dtc .code{font-family:var(--mono);font-size:20px;font-weight:700;grid-row:span 2;align-self:center}
+.dtc .desc{font-weight:550}
+.dtc .meta{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
+.tag{font-size:11px;padding:1px 7px;border-radius:5px;background:#252e3c;color:var(--ink)}
+.tag.stored{background:rgba(255,77,79,.2);color:#ff9d9e}.tag.pending{background:rgba(255,176,32,.18);color:#ffcf75}.tag.permanent{background:rgba(160,110,255,.2);color:#cdb4ff}
+.empty{display:flex;align-items:center;gap:12px;padding:18px;border-radius:10px;background:rgba(51,209,122,.07);border:1px solid rgba(51,209,122,.3);color:#9ff0c2}
+.empty svg{width:28px;height:28px;flex:none}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;font-size:13px;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.danger{border-color:rgba(255,77,79,.5);color:#ff9d9e}
+button.danger:hover{background:rgba(255,77,79,.12)}
+button:disabled{opacity:.45;cursor:wait}
+.ff{margin-top:12px;padding:12px 14px;border-radius:10px;border:1px dashed var(--line)}
+.ff h3{margin:0 0 8px;font-size:12.5px;color:var(--muted);font-weight:600}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--mono);word-break:break-word}
+.mon{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.mon div{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--panel2);font-size:12.5px}
+.live{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px 12px 8px;min-width:0}
+.card .l{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .v{font-family:var(--mono);font-size:22px;font-weight:650;margin:2px 0}
+.card .v small{font-size:12px;color:var(--muted);font-weight:500;margin-left:4px}
+.card canvas{width:100%;height:34px;display:block}
+.card .mm{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);font-family:var(--mono)}
+.card.stale{opacity:.5}
+.grp{grid-column:1/-1;font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:6px}
+.trend canvas{width:100%;height:220px;display:block}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-bottom:8px}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.pidlist{font-family:var(--mono);font-size:11.5px;color:var(--muted);line-height:1.8}
+.pidlist span{display:inline-block;padding:0 5px;margin:0 3px 3px 0;border-radius:4px;background:#1e2531}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(40px);opacity:0;background:#222b38;border:1px solid var(--line);padding:10px 18px;border-radius:10px;transition:.3s;z-index:9;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.trip{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:18px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+.stat .l{font-size:12px;color:var(--muted)} .stat .v{font-family:var(--mono);font-size:22px;font-weight:650}
+.stat .v small{font-size:12px;color:var(--muted);margin-left:4px;font-weight:500}
+.src{font-size:12px;color:var(--dim);margin-top:10px}
+details.cfg{margin-top:12px} details.cfg summary{cursor:pointer;color:var(--muted);font-size:12.5px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:10px}
+.form label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+input,select{font:inherit;font-size:13px;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);cursor:pointer;user-select:none}
+.chip.on{color:#0b0e13;font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:5px 11px;background:var(--panel2)} .seg button.on{background:var(--accent);color:#0b0e13;font-weight:600}
+.chart{position:relative} .chart canvas{width:100%;height:340px;display:block;cursor:crosshair}
+.tip{position:absolute;pointer-events:none;background:rgba(19,24,32,.96);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12px;display:none;min-width:170px;z-index:2}
+.tip div{display:flex;justify-content:space-between;gap:12px} .tip b{font-family:var(--mono)}
+.card{cursor:pointer} .card.sel{border-color:var(--accent)}
+@media (max-width:760px){.trip{grid-template-columns:1fr}.chart canvas{height:260px}}
+.lp{display:none;padding:18px;border-radius:14px;margin-bottom:14px;background:var(--panel);border:1px solid var(--accent)}
+.lp.show{display:block} .lp h3{margin:0 0 6px;font-size:16px} .lp p{margin:6px 0;color:var(--muted);font-size:13px}
+.lp .btns button{font-size:15px;padding:10px 16px} .lp .warn{color:var(--warn)}
+/* ---------- drive mode (HP di dashboard mobil) ---------- */
+.drivebtn{background:var(--accent);color:#0b0e13;border-color:var(--accent);font-weight:600}
+.dstrip{display:none}
+body.drive{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left))}
+body.drive>section:not(.gauges),body.drive footer,body.drive .top .pill:not(.keep){display:none!important}
+body.drive .top{margin-bottom:8px} body.drive h1{font-size:15px}
+body.drive .gauges{grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+body.drive .gauges .main{grid-column:auto} body.drive .gauges .sub{display:contents}
+body.drive .gauge.panel{padding:6px 8px}
+body.drive .gauge .ttl{position:static;font-size:10.5px;margin-bottom:2px}
+body.drive .gauge svg{max-height:calc(100vh - 235px);max-height:calc(100dvh - 235px)}
+body.drive .banner{padding:7px 12px;margin-bottom:8px} body.drive .banner button{display:none}
+body.drive .banner .big{font-size:13px} body.drive .banner .codes{font-size:12px}
+body.drive .dstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dstrip>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;text-align:center}
+.dstrip .l{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.dstrip .v{font-family:var(--mono);font-size:26px;font-weight:700;line-height:1.15}
+.dstrip .v small{font-size:12px;color:var(--muted);margin-left:3px}
+@media (orientation:portrait){
+  body.drive .gauges{grid-template-columns:1fr 1fr}
+  body.drive .gauge svg{max-height:none}
+  body.drive .dstrip{grid-template-columns:1fr 1fr}
+  body.drive .dstrip .v{font-size:30px}
+}
+@media (max-width:560px){body.drive h1{display:none} body.drive .top{flex-wrap:nowrap} body.drive .mil{padding:5px 8px}}
+footer{color:var(--dim);font-size:12px;margin-top:18px;text-align:center}
+@media (max-width:1050px){.gauges{grid-template-columns:1fr 1fr}.gauges .main{grid-column:1/-1}.cols{grid-template-columns:1fr}}
+@media (max-width:620px){body{padding:12px 16px}.gauges{grid-template-columns:1fr}.gauges .sub{grid-template-columns:1fr 1fr;grid-template-rows:auto}.live{grid-template-columns:1fr 1fr}.card .v{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>OBD-II Live Dashboard</h1>
+  <span class="pill"><span class="dot" id="cDot"></span><span id="cMsg">Menghubungkan…</span></span>
+  <span class="pill" id="demoPill" hidden><b>DEMO</b> data simulasi</span>
+  <span class="grow"></span>
+  <span class="pill keep">Aki <b id="hVolt">–</b></span>
+  <span class="pill">Update <b id="hHz">–</b></span>
+  <button class="drivebtn" id="btnDrive" title="Tampilan besar untuk HP di dashboard mobil">🚗 Mode berkendara</button>
+  <span class="mil" id="mil" title="Malfunction Indicator Lamp (lampu check engine)">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h6v2h-2v1h3l2 2h2V9h2v8h-2v-2h-2l-2 2H9l-2-2H5v2H3V9h2v2h2V9h2V8H7z"/></svg>
+    <span id="milTxt">MIL OFF</span>
+  </span>
+</div>
+
+<div class="banner conn" id="connBanner"><div><div class="big">Adapter belum terhubung</div><div id="connDetail" style="color:var(--muted)"></div></div></div>
+<div class="banner" id="dtcBanner">
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="#ff4d4f"><path d="M12 2 1 21h22L12 2zm1 15h-2v2h2v-2zm0-7h-2v5h2v-5z"/></svg>
+  <div><div class="big" id="bnTitle">Kode error terdeteksi</div><div class="codes" id="bnCodes"></div></div>
+  <button onclick="document.getElementById('dtcPanel').scrollIntoView({behavior:'smooth'})">Lihat detail</button>
+</div>
+
+<div class="lp" id="localPanel">
+  <h3>Hubungkan ke mobil</h3>
+  <p>HP/laptop terhubung langsung ke adapter OBD2. Nyalakan kunci kontak (ON) atau mesin terlebih dulu.</p>
+  <div class="btns">
+    <button class="drivebtn" id="btnBle">🔵 Bluetooth (BLE)</button>
+    <button id="btnSerial">🔌 USB / COM port</button>
+    <button id="btnDemo">▶ Demo</button>
+  </div>
+  <p id="capMsg"></p>
+</div>
+
+<section class="gauges">
+  <div class="panel gauge main"><span class="ttl">Putaran mesin</span><div id="gRpm" style="width:100%;display:flex;justify-content:center"></div></div>
+  <div class="panel gauge"><span class="ttl">Kecepatan</span><div id="gSpd" style="width:100%;display:flex;justify-content:center"></div></div>
+  <div class="sub">
+    <div class="panel gauge"><span class="ttl">Suhu coolant</span><div id="gTmp" style="width:100%;display:flex;justify-content:center"></div></div>
+    <div class="panel gauge"><span class="ttl">Tegangan aki</span><div id="gVlt" style="width:100%;display:flex;justify-content:center"></div></div>
+  </div>
+</section>
+
+<div class="dstrip" id="dstrip">
+  <div><div class="l" id="dsEcoL">km/L sesaat</div><div class="v" id="dsEco">–</div></div>
+  <div><div class="l">Rata-rata trip</div><div class="v" id="dsAvg">–</div></div>
+  <div><div class="l">Jarak trip</div><div class="v" id="dsKm">–</div></div>
+  <div><div class="l">Biaya BBM</div><div class="v" id="dsCost">–</div></div>
+</div>
+
+<section class="panel"><h2>Throttle, beban &amp; pedal</h2><div class="bars" id="bars"></div></section>
+
+<section class="panel" style="margin-top:14px">
+  <h2>Konsumsi bahan bakar &amp; trip computer</h2>
+  <div class="trip">
+    <div class="gauge" style="padding-top:22px"><span class="ttl" id="ecoTtl">Efisiensi sesaat</span><div id="gEco" style="width:100%;display:flex;justify-content:center"></div></div>
+    <div>
+      <div class="stats" id="tripStats"></div>
+      <div class="src" id="tripSrc"></div>
+      <div class="btns">
+        <button id="btnTrip">⟲ Reset trip</button>
+        <button type="button" id="btnCsv">⬇ Export log CSV (1 jam)</button>
+      </div>
+      <details class="cfg"><summary>Pengaturan kendaraan &amp; kalibrasi konsumsi</summary>
+        <div class="form">
+          <label>Kendaraan<input id="cfVehicle"></label>
+          <label>Mesin<select id="cfDisp"><option value="2.0">2.0 L (MR20DD)</option><option value="2.5">2.5 L (QR25DE)</option></select></label>
+          <label>Harga BBM (Rp/L)<input id="cfPrice" type="number" step="50"></label>
+          <label>Faktor kalibrasi<input id="cfCal" type="number" step="0.01"></label>
+          <label>Kapasitas tangki (L)<input id="cfTank" type="number"></label>
+          <label>Redline (rpm)<input id="cfRed" type="number" step="100"></label>
+        </div>
+        <p style="font-size:12px;color:var(--dim);margin:8px 0">Kalibrasi: isi bensin full, reset trip, berkendara, isi full lagi. Faktor baru = faktor lama × (liter diisi ÷ "BBM terpakai trip").</p>
+        <button id="btnCfg">Simpan pengaturan</button>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="cols">
+  <div class="panel" id="dtcPanel">
+    <h2>Kode error (DTC)</h2>
+    <div class="dtc-tabs" id="dtcTabs"></div>
+    <div id="dtcList"></div>
+    <div id="ffBox"></div>
+    <div class="btns">
+      <button id="btnRefresh">↻ Baca ulang kode</button>
+      <button id="btnClear" class="danger">Hapus kode error &amp; matikan MIL</button>
+      <span style="align-self:center;font-size:12px;color:var(--dim)" id="dtcTime"></span>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="panel"><h2>Readiness monitor</h2><div id="monInfo" style="font-size:12.5px;color:var(--muted);margin-bottom:10px"></div><div class="mon" id="mon"></div></div>
+    <div class="panel"><h2>Kendaraan &amp; adapter</h2><dl class="kv" id="info"></dl></div>
+  </div>
+</section>
+
+<section class="panel" style="margin-top:14px" id="chartPanel">
+  <h2>Grafik sensor</h2>
+  <div class="ctl">
+    <span class="seg" id="win"><button data-s="60">1 mnt</button><button data-s="300" class="on">5 mnt</button><button data-s="900">15 mnt</button><button data-s="3600">60 mnt</button></span>
+    <span class="seg" id="mode"><button data-m="overlay" class="on">Tumpuk</button><button data-m="stack">Terpisah</button></span>
+    <span style="font-size:12px;color:var(--dim)">Klik sensor untuk tampil/sembunyi · klik kartu sensor di bawah juga bisa</span>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="chart"><canvas id="chart"></canvas><div class="tip" id="tip"></div></div>
+</section>
+
+<section class="panel" style="margin-top:14px">
+  <h2>Semua data sensor yang tersedia</h2>
+  <div class="live" id="live"></div>
+</section>
+
+<section class="panel" style="margin-top:14px">
+  <h2>PID yang didukung ECU</h2>
+  <div id="pids" class="pidlist"></div>
+</section>
+
+<footer>Data dibaca langsung dari ECU via ELM327 · Mode 01 (live), 03/07/0A (DTC), 02 (freeze frame), 09 (info kendaraan)</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+addEventListener('error',e=>{const t=document.getElementById('toast');if(t){t.textContent='Error: '+e.message+' ('+(e.lineno||'')+')';t.classList.add('show');}});
+addEventListener('unhandledrejection',e=>{const t=document.getElementById('toast');if(t){t.textContent='Error: '+(e.reason&&e.reason.message||e.reason);t.classList.add('show');}});
+</script>
+<script src="dtc-codes.js"></script>
+<script src="obd-engine.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function polar(r,a){const t=a*Math.PI/180;return [100+r*Math.sin(t),100-r*Math.cos(t)];}
+function arc(r,a0,a1){if(a1-a0<0.01)a1=a0+0.01;const[x0,y0]=polar(r,a0),[x1,y1]=polar(r,a1);return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;}
+
+class Gauge{
+  constructor(host,o){
+    this.o=Object.assign({min:0,max:100,a0:-135,a1:135,major:10,minor:2,zones:[],dec:0,unit:'',num:v=>v,color:()=> '#3fb6ff',size:1},o);
+    const s=this.o, svg=el('svg',{viewBox:'0 0 200 192'},host), R=86;
+    this.host=host.closest('.gauge');
+    el('path',{d:arc(R,s.a0,s.a1),class:'g-track','stroke-width':12},svg);
+    for(const z of s.zones) el('path',{d:arc(R+9,this.ang(z[0]),this.ang(z[1])),class:'g-zone',stroke:z[2],'stroke-width':3},svg);
+    this.val=el('path',{d:arc(R,s.a0,s.a0),class:'g-val','stroke-width':12,stroke:'#3fb6ff'},svg);
+    const steps=Math.round((s.max-s.min)/s.major);
+    for(let i=0;i<=steps;i++){
+      const v=s.min+i*s.major, a=this.ang(v);
+      const[x0,y0]=polar(76,a),[x1,y1]=polar(66,a); el('line',{x1:x0,y1:y0,x2:x1,y2:y1,class:'g-tick major','stroke-width':2},svg);
+      const[tx,ty]=polar(54,a); const t=el('text',{x:tx,y:ty,class:'g-num'},svg); t.textContent=s.num(v);
+      if(i<steps) for(let j=1;j<s.minor;j++){const b=this.ang(v+j*s.major/s.minor);const[p0,q0]=polar(76,b),[p1,q1]=polar(71,b);el('line',{x1:p0,y1:q0,x2:p1,y2:q1,class:'g-tick','stroke-width':1},svg);}
+    }
+    this.needle=el('g',{},svg);
+    el('polygon',{points:'97,100 103,100 100.6,24 99.4,24',class:'g-needle'},this.needle);
+    el('circle',{cx:100,cy:100,r:8,class:'g-hub'},svg);
+    this.txt=el('text',{x:100,y:166,class:'g-value'},svg); this.txt.textContent='–';
+    const u=el('text',{x:100,y:184,class:'g-unit'},svg); u.textContent=s.unit;
+    this.cur=s.min; this.target=null; this.setNeedle(s.min);
+  }
+  ang(v){const s=this.o;v=Math.max(s.min,Math.min(s.max,v));return s.a0+(v-s.min)/(s.max-s.min)*(s.a1-s.a0);}
+  setNeedle(v){const a=this.ang(v);this.needle.setAttribute('transform',`rotate(${a.toFixed(2)} 100 100)`);this.val.setAttribute('d',arc(86,this.o.a0,a));this.val.setAttribute('stroke',this.o.color(v));this.val.style.opacity=a-this.o.a0<0.6?0:1;}
+  set(v){
+    this.host.classList.toggle('na',v==null);
+    this.target=v==null?this.o.min:v;
+    this.txt.textContent=v==null?'–':this.o.fmt?this.o.fmt(v):Number(v).toFixed(this.o.dec);
+    if(!this.raf){const step=()=>{this.cur+=(this.target-this.cur)*0.22;if(Math.abs(this.target-this.cur)<(this.o.max-this.o.min)/2000){this.cur=this.target;this.raf=null;}else this.raf=requestAnimationFrame(step);this.setNeedle(this.cur);};this.raf=requestAnimationFrame(step);}
+  }
+}
+
+const RED=6500;
+const gRpm=new Gauge($('gRpm'),{min:0,max:8000,major:1000,minor:5,unit:'RPM',num:v=>v/1000,fmt:v=>Math.round(v).toLocaleString('id-ID'),
+  zones:[[RED,8000,'#ff4d4f'],[5500,RED,'#ffb020']],color:v=>v>=RED?'#ff4d4f':v>=5500?'#ffb020':'#3fb6ff'});
+const gSpd=new Gauge($('gSpd'),{min:0,max:220,major:20,minor:2,num:v=>v%40?'':v,unit:'KM/H',color:()=> '#33d17a'});
+const gTmp=new Gauge($('gTmp'),{min:40,max:130,major:15,minor:3,unit:'°C',a0:-120,a1:120,
+  zones:[[40,60,'#4f8cff'],[60,105,'#33d17a'],[105,115,'#ffb020'],[115,130,'#ff4d4f']],color:v=>v<60?'#4f8cff':v<105?'#33d17a':v<115?'#ffb020':'#ff4d4f'});
+const gVlt=new Gauge($('gVlt'),{min:10,max:16,major:1,minor:4,unit:'VOLT',dec:1,a0:-120,a1:120,
+  zones:[[10,11.8,'#ff4d4f'],[11.8,12.4,'#ffb020'],[12.4,14.8,'#33d17a'],[14.8,16,'#ff4d4f']],color:v=>v<11.8||v>14.8?'#ff4d4f':v<12.4?'#ffb020':'#33d17a'});
+
+const BAR_PIDS=['11','45','47','48','49','4A','4B','4C','5A','04','43','2F','2C','2E','5B','61','62'];
+const GROUPS={trip:'Trip computer (estimasi)',engine:'Mesin',temp:'Suhu',fuel:'Bahan bakar',air:'Udara & tekanan',throttle:'Throttle & pedal',electrical:'Kelistrikan',emission:'Emisi & sensor O2',distance:'Jarak',time:'Waktu'};
+const hist={};
+let S=null, lastTs={}, dtcTab='stored';
+
+function fmtVal(it){
+  const v=it.value;
+  if(it.pid==='1F'){const s=Math.round(v);return `${Math.floor(s/3600)?Math.floor(s/3600)+':':''}${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
+  if(it.unit==='Rp') return 'Rp '+Math.round(v).toLocaleString('id-ID');
+  if(it.unit==='L'||it.unit==='km/L'||it.unit==='L/h'||it.unit==='L/100km') return v.toFixed(it.unit==='L'?2:1);
+  if(it.unit==='km'&&v<100) return v.toFixed(2);
+  if(it.unit==='rpm'||it.unit==='km'||it.unit==='kPa'||it.unit==='min'||it.unit==='x'||it.unit==='Nm') return Math.round(v).toLocaleString('id-ID');
+  if(it.unit==='V'||it.unit==='λ') return v.toFixed(v<2?3:2);
+  return Math.abs(v)>=100?v.toFixed(0):v.toFixed(1);
+}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3500);}
+
+function spark(cv,arr,lo,hi){
+  const dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight; if(!w)return;
+  if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr;}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+  if(arr.length<2)return;
+  let mn=Math.min(...arr),mx=Math.max(...arr); if(mx-mn<1e-6){mn-=1;mx+=1;}
+  c.beginPath();arr.forEach((v,i)=>{const x=i/(arr.length-1)*w,y=h-2-(v-mn)/(mx-mn)*(h-4);i?c.lineTo(x,y):c.moveTo(x,y);});
+  c.strokeStyle='#3fb6ff';c.lineWidth=1.5;c.stroke();
+  c.lineTo(w,h);c.lineTo(0,h);c.closePath();const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'rgba(63,182,255,.25)');g.addColorStop(1,'rgba(63,182,255,0)');c.fillStyle=g;c.fill();
+}
+
+function render(s){
+  const nowTs=Date.now()/1000; for(const k in s.live) if(s.live[k].ts==null)s.live[k].ts=nowTs;
+  S=s; const c=s.connection, live=s.live, ok=c.status==='connected';
+  $('cDot').className='dot '+(ok?'ok':c.status==='error'?'bad':'warn');
+  $('cMsg').textContent=ok?`Terhubung · ${c.port}`:c.message;
+  $('demoPill').hidden=!s.demo;
+  $('connBanner').classList.toggle('show',!ok);
+  $('connDetail').textContent=c.message+(c.status==='error'?' — mencoba ulang otomatis tiap 3 detik.':'');
+  $('hVolt').textContent=c.voltage!=null?c.voltage.toFixed(1)+' V':'–';
+  $('hHz').textContent=s.stats.hz?s.stats.hz+' Hz':'–';
+  const g=k=>live[k]?live[k].value:null;
+  gRpm.set(g('0C')); gSpd.set(g('0D')); gTmp.set(g('05'));
+  gVlt.set(c.voltage!=null?c.voltage:g('42'));
+
+  // MIL + banner
+  const m=s.monitors, d=s.dtc, all=[...d.stored,...d.pending,...d.permanent];
+  $('mil').classList.toggle('on',m.mil); $('milTxt').textContent=m.mil?'CHECK ENGINE ON':'MIL OFF';
+  const uniq=[...new Set(all.map(x=>x.code))];
+  $('dtcBanner').classList.toggle('show',uniq.length>0||m.mil);
+  $('bnTitle').textContent=uniq.length?`${uniq.length} kode error terdeteksi${m.mil?' · lampu check engine menyala':''}`:'Lampu check engine menyala';
+  $('bnCodes').textContent=uniq.map(code=>{const x=all.find(a=>a.code===code);return `${code} ${x.description}`;}).join('  ·  ');
+
+  renderBars(live); renderLive(live); renderDtc(d); renderMon(m); renderInfo(s); renderTrip(s); renderStrip(s);
+  sampleHistory(live); renderChips(); drawChart();
+}
+
+function renderBars(live){
+  const host=$('bars');
+  for(const k of BAR_PIDS){
+    const it=live[k]; if(!it)continue;
+    let b=host.querySelector(`[data-p="${k}"]`);
+    if(!b){b=document.createElement('div');b.className='bar';b.dataset.p=k;b.innerHTML=`<div class="lbl"><span>${esc(it.label)}</span><b></b></div><div class="trk"><div class="fill"></div></div>`;host.appendChild(b);}
+    const lo=it.min??0,hi=(it.unit==='%'&&it.max>100)?100:(it.max??100),p=Math.max(0,Math.min(100,(it.value-lo)/(hi-lo)*100));
+    b.querySelector('b').textContent=fmtVal(it)+' '+it.unit; b.querySelector('.fill').style.width=p+'%'; b.classList.toggle('hot',p>85);
+  }
+  const ph=host.querySelector('.ph'), n=host.querySelectorAll('.bar').length;
+  if(!n&&!ph) host.innerHTML='<span class="ph" style="color:var(--dim)">Menunggu data…</span>';
+  else if(n&&ph) ph.remove();
+}
+
+function renderLive(live){
+  const host=$('live'), now=Date.now()/1000;
+  const keys=Object.keys(live).filter(k=>!live[k].text).sort((a,b)=>(Object.keys(GROUPS).indexOf(live[a].group)-Object.keys(GROUPS).indexOf(live[b].group))||a.localeCompare(b));
+  const sig=keys.join();
+  if(host.dataset.sig!==sig){
+    host.dataset.sig=sig; host.innerHTML=''; let grp=null;
+    for(const k of keys){
+      const it=live[k];
+      if(it.group!==grp){grp=it.group;const h=document.createElement('div');h.className='grp';h.textContent=GROUPS[grp]||grp;host.appendChild(h);}
+      const cd=document.createElement('div');cd.className='card';cd.dataset.p=k;cd.onclick=()=>{toggleCh(k);$('chartPanel').scrollIntoView({behavior:'smooth'});};
+      cd.innerHTML=`<div class="l" title="PID 01 ${k} · ${esc(it.label)}">${esc(it.label)}</div><div class="v"></div><canvas></canvas><div class="mm"><span></span><span>PID ${k}</span><span></span></div>`;
+      host.appendChild(cd);
+    }
+    if(!keys.length) host.innerHTML='<span style="color:var(--dim)">Belum ada data sensor.</span>';
+  }
+  for(const k of keys){
+    const it=live[k], cd=host.querySelector(`[data-p="${k}"]`); if(!cd)continue;
+    if(lastTs[k]!==it.ts){lastTs[k]=it.ts;(hist[k]=hist[k]||[]).push(it.value);if(hist[k].length>240)hist[k].shift();}
+    cd.querySelector('.v').innerHTML=`${fmtVal(it)}<small>${esc(it.unit)}</small>`;
+    const mm=cd.querySelectorAll('.mm span');
+    mm[0].textContent='min '+fmtVal({...it,value:it.seen_min}); mm[2].textContent='max '+fmtVal({...it,value:it.seen_max});
+    cd.classList.toggle('stale',now-it.ts>15); cd.classList.toggle('sel',sel.includes(k));
+    spark(cd.querySelector('canvas'),hist[k],it.min,it.max);
+  }
+}
+
+function renderDtc(d){
+  const tabs=[['stored','Tersimpan (aktif)'],['pending','Pending'],['permanent','Permanen']];
+  $('dtcTabs').innerHTML=tabs.map(([k,l])=>`<span class="tab ${k===dtcTab?'on':''}" data-k="${k}">${l}<span class="n ${d[k].length&&k!=='permanent'?'bad':d[k].length?'bad':''}">${d[k].length}</span></span>`).join('');
+  const list=d[dtcTab];
+  const ok='<svg viewBox="0 0 24 24" fill="#33d17a"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm-1.5 14.5-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7z"/></svg>';
+  const expl={stored:'Kode aktif yang menyalakan lampu check engine.',pending:'Kode yang terdeteksi 1x dan belum terkonfirmasi.',permanent:'Kode permanen hanya hilang setelah ECU memverifikasi perbaikan.'};
+  $('dtcList').innerHTML=list.length?list.map(x=>`<div class="dtc ${x.severity}"><div class="code">${esc(x.code)}</div><div class="desc">${esc(x.description)}</div>
+    <div class="meta"><span class="tag ${x.status}">${x.status}</span><span>${esc(x.system)}</span><span>${esc(x.type)}</span><span>${esc(x.ecu_name)} (${esc(x.ecu)})</span><span>Tingkat: ${x.severity==='high'?'<b style="color:var(--bad)">tinggi</b>':x.severity==='low'?'rendah':'sedang'}</span></div></div>`).join('')
+    :`<div class="empty">${ok}<div><b>Tidak ada kode ${dtcTab==='stored'?'error tersimpan':dtcTab}</b><br><span style="font-size:12.5px;opacity:.8">${expl[dtcTab]}</span></div></div>`;
+  const ff=d.freeze_frame;
+  $('ffBox').innerHTML=ff&&dtcTab==='stored'?`<div class="ff"><h3>Freeze frame — kondisi mesin saat ${esc(ff.dtc||'error')} muncul</h3><dl class="kv">${ff.values.map(v=>`<dt>${esc(v.label)}</dt><dd>${esc(v.value)} ${esc(v.unit)}</dd>`).join('')}</dl></div>`:'';
+  $('dtcTime').textContent=d.last_read?'Dibaca '+new Date(d.last_read*1000).toLocaleTimeString('id-ID'):'';
+}
+$('dtcTabs').addEventListener('click',e=>{const t=e.target.closest('.tab');if(t){dtcTab=t.dataset.k;S&&renderDtc(S.dtc);}});
+
+function renderMon(m){
+  $('monInfo').textContent=m.ignition?`Tipe mesin: ${m.ignition} · Jumlah DTC dilaporkan ECU: ${m.dtc_count}`:'Menunggu data PID 01…';
+  $('mon').innerHTML=m.items.map(x=>`<div><span class="dot ${x.complete?'ok':'warn'}"></span>${esc(x.name)}<span style="margin-left:auto;color:var(--dim);font-size:11px">${x.complete?'siap':'belum'}</span></div>`).join('')||'<span style="color:var(--dim)">–</span>';
+}
+
+function renderInfo(s){
+  const c=s.connection,v=s.vehicle,txt=Object.values(s.live).filter(x=>x.text);
+  const rows=[['Adapter',c.adapter],['Port',c.port],['Protokol',c.protocol],['ECU',c.ecus.map(e=>`${e.name} [${e.id}] · ${e.pids} PID`).join('\n')],
+    ['Multi-PID request',c.multi_pid==null?null:c.multi_pid?'Ya (lebih cepat)':'Tidak'],['VIN',v.vin||'Tidak disediakan ECU'],
+    ['Nama ECU',Object.entries(v.ecu_names||{}).map(([k,n])=>`${k}: ${n}`).join('\n')||null],['Kalibrasi',v.calibration],
+    ...txt.map(x=>[x.label,x.value]),['Error koneksi',s.stats.errors||null]];
+  $('info').innerHTML=rows.filter(r=>r[1]!=null&&r[1]!=='').map(([k,val])=>`<dt>${esc(k)}</dt><dd style="white-space:pre-line">${esc(val)}</dd>`).join('');
+  const sp=Object.entries(s.supported).map(([e,l])=>`<div><b style="color:var(--ink)">${esc(e)}</b> ${l.map(p=>`<span>${p}</span>`).join('')}</div>`).join('');
+  if($('pids')._s!==sp){$('pids').innerHTML=sp||'–';$('pids')._s=sp;}
+}
+
+let LOCAL=null;
+async function post(url,body){if(LOCAL)return LOCAL.api(url,body||{});const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});return r.json();}
+$('btnRefresh').onclick=async e=>{e.target.disabled=true;try{toast((await post('/api/dtc/refresh')).message);}catch(x){toast('Gagal: '+x);}e.target.disabled=false;};
+$('btnClear').onclick=async e=>{
+  if(!confirm('Hapus semua kode error (Mode 04)?\n\n• Lampu check engine akan mati\n• Data freeze frame & readiness monitor ikut terhapus\n• Kode akan muncul lagi jika masalahnya belum diperbaiki\n\nDisarankan: mesin MATI, kunci kontak ON.'))return;
+  e.target.disabled=true;try{toast((await post('/api/dtc/clear',{confirm:true})).message);}catch(x){toast('Gagal: '+x);}e.target.disabled=false;
+};
+
+/* ---------------- trip computer ---------------- */
+const gEco=new Gauge($('gEco'),{min:0,max:30,major:5,minor:5,unit:'KM/L',dec:1,
+  zones:[[0,6,'#ff4d4f'],[6,10,'#ffb020'],[10,30,'#33d17a']],color:v=>v<6?'#ff4d4f':v<10?'#ffb020':'#33d17a'});
+let cfgLoaded=false;
+function hms(s){s=Math.round(s||0);return `${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
+function renderTrip(s){
+  const t=s.trip||{}, L=s.live, v=k=>L[k]?L[k].value:null;
+  const kml=v('KML'), lh=t.rate;
+  if(kml!=null){$('ecoTtl').textContent='Efisiensi sesaat (km/L)';gEco.set(kml);}
+  else {$('ecoTtl').textContent=lh!=null?`Diam: ${lh.toFixed(2)} L/jam`:'Efisiensi sesaat';gEco.set(lh!=null?0:null);}
+  const st=[['Konsumsi sesaat',lh!=null?lh.toFixed(2):'–','L/jam'],['Rata-rata',v('KML_AVG')!=null?v('KML_AVG').toFixed(1):'–','km/L'],
+    ['Rata-rata',v('L100_AVG')!=null?v('L100_AVG').toFixed(1):'–','L/100km'],['Jarak trip',(t.km||0).toFixed(2),'km'],
+    ['BBM terpakai',(t.fuel_l||0).toFixed(2),'L'],['Biaya BBM','Rp '+Math.round((t.fuel_l||0)*(s.config.fuel_price||0)).toLocaleString('id-ID'),''],
+    ['Kecepatan rata-rata',v('AVG_SPD')!=null?v('AVG_SPD').toFixed(0):'–','km/h'],['Waktu jalan',hms(t.drive_s),''],['Waktu idle',hms(t.idle_s),''],
+    ['Kecepatan maks',Math.round(t.max_speed||0),'km/h'],['RPM maks',Math.round(t.max_rpm||0).toLocaleString('id-ID'),'rpm'],
+    ['Trip sejak',t.start?new Date(t.start*1000).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'}):'–','']];
+  $('tripStats').innerHTML=st.map(([l,val,u])=>`<div class="stat"><div class="l">${l}</div><div class="v">${esc(val)}<small>${u}</small></div></div>`).join('');
+  $('tripSrc').textContent=t.source?`Metode: ${t.source} · mesin ${s.config.displacement_l} L · kalibrasi ×${s.config.calibration}`:'Menunggu data RPM/beban mesin…';
+  if(!cfgLoaded&&s.config){cfgLoaded=true;const c=s.config;$('cfVehicle').value=c.vehicle;$('cfDisp').value=Number(c.displacement_l).toFixed(1);$('cfPrice').value=c.fuel_price;$('cfCal').value=c.calibration;$('cfTank').value=c.tank_l;$('cfRed').value=c.redline;}
+}
+$('btnTrip').onclick=async()=>{if(confirm('Reset trip computer?'))toast((await post('/api/trip/reset')).message);};
+$('btnCfg').onclick=async()=>{const r=await post('/api/config',{vehicle:$('cfVehicle').value,displacement_l:$('cfDisp').value,fuel_price:$('cfPrice').value,calibration:$('cfCal').value,tank_l:$('cfTank').value,redline:$('cfRed').value});toast(r.message);};
+
+/* ---------------- chart explorer ---------------- */
+const COLORS=['#3fb6ff','#33d17a','#ffb020','#ff6b6b','#b18cff','#2ee6d6','#ff8fd1','#d4e157','#ff9a4d','#8fa8ff'];
+const H={}, META={}; let sel=['0C','0D','05','FUEL_LH'], win=300, mode='overlay', hover=null;
+try{const x=JSON.parse(localStorage.getItem('obdSel')||'null');if(Array.isArray(x))sel=x;}catch(e){}
+async function loadHistory(){try{const r=await fetch('/api/history');const h=await r.json();Object.assign(META,h.meta);for(const k in h.series)H[k]=h.series[k];}catch(e){}}
+let lastSample=0;
+function sampleHistory(live){
+  const now=Date.now()/1000; if(now-lastSample<1)return; lastSample=now;
+  for(const k in live){const it=live[k];if(it.text)continue;META[k]={label:it.label,unit:it.unit,group:it.group};if(now-it.ts>5)continue;(H[k]=H[k]||[]).push([now,it.value]);if(H[k].length>3600)H[k].shift();}
+}
+function toggleCh(k){const i=sel.indexOf(k);i>=0?sel.splice(i,1):sel.push(k);try{localStorage.setItem('obdSel',JSON.stringify(sel));}catch(e){}renderChips(true);drawChart();}
+function colorOf(k){const i=sel.indexOf(k);return COLORS[(i<0?0:i)%COLORS.length];}
+let chipSig='';
+function renderChips(force){
+  const keys=Object.keys(META).sort((a,b)=>(Object.keys(GROUPS).indexOf(META[a].group)-Object.keys(GROUPS).indexOf(META[b].group))||META[a].label.localeCompare(META[b].label));
+  const sig=keys.join()+'|'+sel.join(); if(!force&&sig===chipSig)return; chipSig=sig;
+  $('chips').innerHTML=keys.map(k=>{const on=sel.includes(k);return `<span class="chip ${on?'on':''}" data-k="${k}" style="${on?`background:${colorOf(k)};border-color:${colorOf(k)}`:''}">${esc(META[k].label)}${META[k].unit?` <span style="opacity:.7">${esc(META[k].unit)}</span>`:''}</span>`;}).join('');
+}
+$('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)toggleCh(c.dataset.k);});
+$('win').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;win=+b.dataset.s;[...$('win').children].forEach(x=>x.classList.toggle('on',x===b));drawChart();});
+$('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('mode').children].forEach(x=>x.classList.toggle('on',x===b));drawChart();});
+function niceRange(arr){let mn=Infinity,mx=-Infinity;for(const p of arr){if(p[1]<mn)mn=p[1];if(p[1]>mx)mx=p[1];}if(!isFinite(mn))return[0,1];if(mx-mn<1e-6){mn-=1;mx+=1;}const pad=(mx-mn)*0.08;return[mn-pad,mx+pad];}
+function drawChart(){
+  const cv=$('chart'),dpr=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight; if(!w)return;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+  const now=Date.now()/1000,t0=now-win,L=46,Rp=12,T=8,B=22,pw=w-L-Rp,ph=h-T-B;
+  const keys=sel.filter(k=>H[k]&&H[k].length);
+  c.font='11px Consolas,monospace';c.lineWidth=1;
+  const X=t=>L+pw*(t-t0)/win;
+  // time grid
+  const step=win<=60?10:win<=300?60:win<=900?180:600;
+  c.strokeStyle='#1a212c';c.fillStyle='#5b6678';
+  for(let s=0;s<=win;s+=step){const x=X(now-s);c.beginPath();c.moveTo(x,T);c.lineTo(x,T+ph);c.stroke();const lb=s===0?'now':s<60?`-${s}s`:`-${s/60}m`;c.fillText(lb,Math.min(w-30,Math.max(L,x-12)),h-6);}
+  if(!keys.length){c.fillStyle='#5b6678';c.fillText('Pilih sensor di atas untuk ditampilkan',L+10,T+20);return;}
+  const lanes=mode==='stack'?keys.length:1;
+  keys.forEach((k,i)=>{
+    const pts=H[k].filter(p=>p[0]>=t0-2), lane=mode==='stack'?i:0, lh=ph/lanes, ly=T+lane*lh;
+    const [mn,mx]=niceRange(pts); const Y=v=>ly+lh-4-(v-mn)/(mx-mn)*(lh-8);
+    if(mode==='stack'||i===0){c.strokeStyle='#1a212c';for(let j=0;j<=2;j++){const y=ly+4+(lh-8)*j/2;c.beginPath();c.moveTo(L,y);c.lineTo(w-Rp,y);c.stroke();}}
+    if(mode==='stack'||keys.length===1){c.fillStyle=colorOf(k);c.fillText(fmtAxis(mx-(mx-mn)*0.08),2,ly+12);c.fillText(fmtAxis(mn+(mx-mn)*0.08),2,ly+lh-6);}
+    c.beginPath();let st=false,prev=null;
+    for(const p of pts){const x=X(p[0]),y=Y(p[1]);if(prev&&p[0]-prev>5){c.stroke();c.beginPath();st=false;}st?c.lineTo(x,y):c.moveTo(x,y);st=true;prev=p[0];}
+    c.strokeStyle=colorOf(k);c.lineWidth=keys.length>4?1.3:1.8;c.stroke();c.lineWidth=1;
+    if(hover!=null){const tt=t0+(hover-L)/pw*win;let best=null;for(const p of pts){if(!best||Math.abs(p[0]-tt)<Math.abs(best[0]-tt))best=p;}
+      if(best&&Math.abs(best[0]-tt)<Math.max(3,win/200)){c.fillStyle=colorOf(k);c.beginPath();c.arc(X(best[0]),Y(best[1]),3.5,0,7);c.fill();}}
+  });
+  if(hover!=null&&hover>=L&&hover<=w-Rp){
+    c.strokeStyle='#5b6678';c.beginPath();c.moveTo(hover,T);c.lineTo(hover,T+ph);c.stroke();
+    const tt=t0+(hover-L)/pw*win, tip=$('tip');
+    const rows=keys.map(k=>{let best=null;for(const p of H[k]){if(Math.abs(p[0]-tt)<(best?Math.abs(best[0]-tt):1e9))best=p;}return best&&Math.abs(best[0]-tt)<Math.max(3,win/200)?`<div><span style="color:${colorOf(k)}">● ${esc(META[k].label)}</span><b>${esc(fmtVal({pid:k,unit:META[k].unit,value:best[1]}))} ${esc(META[k].unit)}</b></div>`:'';}).join('');
+    tip.innerHTML=`<div style="color:var(--muted);margin-bottom:4px">${new Date(tt*1000).toLocaleTimeString('id-ID')}</div>`+rows;
+    tip.style.display=rows?'block':'none';tip.style.left=Math.min(hover+14,w-tip.offsetWidth-4)+'px';tip.style.top='10px';
+  } else $('tip').style.display='none';
+}
+function fmtAxis(v){return Math.abs(v)>=1000?Math.round(v).toLocaleString('id-ID'):Math.abs(v)>=10?v.toFixed(0):v.toFixed(2);}
+$('chart').addEventListener('mousemove',e=>{const r=e.target.getBoundingClientRect();hover=e.clientX-r.left;drawChart();});
+$('chart').addEventListener('touchmove',e=>{const r=e.target.getBoundingClientRect();hover=e.touches[0].clientX-r.left;drawChart();},{passive:true});
+$('chart').addEventListener('mouseleave',()=>{hover=null;drawChart();});
+
+/* ---------------- drive mode ---------------- */
+function setDrive(on){document.body.classList.toggle('drive',on);$('btnDrive').textContent=on?'✕ Tampilan lengkap':'🚗 Mode berkendara';try{localStorage.setItem('obdDrive',on?'1':'0');}catch(e){}setTimeout(drawChart,50);}
+$('btnDrive').onclick=()=>setDrive(!document.body.classList.contains('drive'));
+{let d=new URLSearchParams(location.search).get('drive');if(d==null){try{d=localStorage.getItem('obdDrive');}catch(e){}}setDrive(d==='1');}
+function renderStrip(s){
+  const L=s.live,t=s.trip||{},v=k=>L[k]?L[k].value:null,kml=v('KML');
+  if(kml!=null){$('dsEcoL').textContent='km/L sesaat';$('dsEco').innerHTML=kml.toFixed(1);}
+  else{$('dsEcoL').textContent='L/jam (diam)';$('dsEco').innerHTML=t.rate!=null?t.rate.toFixed(2):'–';}
+  $('dsAvg').innerHTML=v('KML_AVG')!=null?`${v('KML_AVG').toFixed(1)}<small>km/L</small>`:'–';
+  $('dsKm').innerHTML=`${(t.km||0).toFixed(1)}<small>km</small>`;
+  $('dsCost').innerHTML=`${Math.round((t.fuel_l||0)*(s.config.fuel_price||0)/1000)}<small>rb</small>`;
+}
+
+let pollT=null, sseFails=0;
+async function poll(){try{const r=await fetch('/api/state',{cache:'no-store'});render(await r.json());}catch(x){offline();}pollT=setTimeout(poll,500);}
+function connect(){
+  if(!window.EventSource){poll();return;}
+  const es=new EventSource('/api/stream');
+  es.onmessage=e=>{sseFails=0;try{render(JSON.parse(e.data));}catch(x){console.error(x);}};
+  es.onerror=()=>{ if(++sseFails>=3&&!S){es.close();poll();return;} offline(); };
+}
+function offline(){$('cDot').className='dot bad';$('cMsg').textContent='Server bridge tidak berjalan (jalankan obd_server.py)';$('connBanner').classList.add('show');$('connDetail').textContent='Browser tidak bisa menghubungi http://localhost — jalankan: python obd_server.py';}
+$('btnCsv').onclick=()=>{
+  if(!LOCAL){location.href='/api/history.csv';return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([LOCAL.csv()],{type:'text/csv'}));a.download='obd-log.csv';a.click();
+};
+/* ---- boot: server mode (obd_server.py / ESP32) or browser-only mode (GitHub Pages) ---- */
+function startLocal(){
+  LOCAL=new OBDLocalEngine();
+  LOCAL.onState=st=>{render(st);$('localPanel').classList.toggle('show',st.connection.status==='error'||st.connection.status==='idle');};
+  const caps=window.OBD_CAPS, ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  $('btnSerial').hidden=!caps.serial;
+  $('capMsg').innerHTML=caps.ble?'Pakai adapter ELM327 tipe <b>BLE</b> (Bluetooth Low Energy).'
+    :ios?'<span class="warn">Safari iPhone belum mendukung Web Bluetooth.</span> Buka halaman ini di app <b>Bluefy</b> (App Store, gratis), dan gunakan adapter OBD2 tipe <b>BLE</b>.'
+    :'<span class="warn">Browser ini tidak mendukung Web Bluetooth.</span> Pakai Chrome (Android/desktop) atau Edge.';
+  $('btnBle').disabled=!caps.ble;
+  const go=kind=>{$('localPanel').classList.remove('show');LOCAL.connect(kind);};
+  $('btnBle').onclick=()=>go('ble'); $('btnSerial').onclick=()=>go('serial'); $('btnDemo').onclick=()=>go('demo');
+  $('localPanel').classList.add('show');
+  if(new URLSearchParams(location.search).has('demo'))go('demo');
+}
+(async()=>{
+  try{
+    const ctl=new AbortController(); setTimeout(()=>ctl.abort(),2000);
+    const r=await fetch('api/state',{cache:'no-store',signal:ctl.signal});
+    if(!r.ok)throw 0; const st=await r.json(); if(!st.connection)throw 0;
+    await loadHistory(); connect();
+  }catch(e){ startLocal(); }
+})();
+addEventListener('resize',()=>S&&drawChart());
+</script>
+</body>
+</html>
